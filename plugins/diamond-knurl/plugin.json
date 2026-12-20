@@ -24,7 +24,7 @@
             "x-solidcraft-selection": {"version": 1, "accept": ["face"]}
           },
           "pitch_mm": {"type": "number", "title": "Groove spacing", "default": 1.2, "minimum": 0.4, "maximum": 5.0, "unit": "mm"},
-          "depth_mm": {"type": "number", "title": "Relief depth", "default": 0.25, "minimum": 0.05, "maximum": 1.0, "unit": "mm"},
+          "depth_mm": {"type": "number", "title": "Relief height", "description": "Radial height of the raised diamond ridges above the original cylinder surface.", "default": 0.25, "minimum": 0.05, "maximum": 1.0, "unit": "mm"},
           "angle_deg": {"type": "number", "title": "Crossing angle", "default": 45.0, "minimum": 15.0, "maximum": 75.0, "unit": "deg"},
           "edge_margin_mm": {"type": "number", "title": "Edge margin", "default": 0.5, "minimum": 0.0, "maximum": 10.0, "unit": "mm"},
           "overlap_mm": {"type": "number", "title": "Overlap into base", "default": 0.2, "minimum": 0.05, "maximum": 0.5, "unit": "mm"}
