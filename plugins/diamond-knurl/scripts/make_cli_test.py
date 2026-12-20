@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build a plugin-test case from the real host's model.faces response."""
+"""Build host-test cases from the real host's model.faces response."""
 import json
 import pathlib
 import sys
 
 results_path = pathlib.Path(sys.argv[1])
 design_name = sys.argv[2]
-case_path = pathlib.Path(sys.argv[3])
+tests_dir = pathlib.Path(sys.argv[3])
 payload = json.loads(results_path.read_text(encoding="utf-8"))
 steps = payload.get("results", []) if isinstance(payload, dict) else payload
 
@@ -25,22 +25,34 @@ if face_rows is None:
     raise SystemExit(f"Could not find model.faces output in {results_path}")
 
 cylinders = [face for face in face_rows if face.get("surface_type") == "cylinder"]
-if len(cylinders) != 1:
-    raise SystemExit(f"Expected exactly one cylindrical face, found {len(cylinders)}")
+if len(cylinders) != 2:
+    raise SystemExit(f"Expected outer and inner cylindrical faces, found {len(cylinders)}")
 
-face = cylinders[0]
-case = {
+def radius(face):
+    return float(face["cylinder"]["radius"])
+
+outer = max(cylinders, key=radius)
+inner = min(cylinders, key=radius)
+if abs(radius(outer) - 10.0) > 1e-6 or abs(radius(inner) - 6.0) > 1e-6:
+    raise SystemExit(f"Unexpected test cylinder radii: {[radius(face) for face in cylinders]}")
+
+def selection(face, point):
+    return {
+        "type": "face",
+        "body": "Knurl target",
+        "index": face["index"],
+        "point": point
+    }
+
+def write_case(name, case):
+    tests_dir.mkdir(parents=True, exist_ok=True)
+    (tests_dir / name).write_text(json.dumps(case, indent=2) + "\n", encoding="utf-8")
+
+write_case("external-cylinder.json", {
     "entry": "create",
-    "description": "Create a diamond-knurl mesh sleeve on a real SolidCraft cylinder.",
+    "description": "Create a diamond-knurl mesh sleeve on an external cylindrical face.",
     "design": design_name,
-    "params": {
-        "faces": [{
-            "type": "face",
-            "body": "Knurl target",
-            "index": face["index"],
-            "point": [10, 0, 10]
-        }]
-    },
+    "params": {"faces": [selection(outer, [10, 0, 10])]},
     "expect": {
         "reply": {
             "result": {
@@ -53,6 +65,16 @@ case = {
         "model": {"body_count": 2},
         "files": ["mesh/diamond-knurl.obj"]
     }
-}
-case_path.parent.mkdir(parents=True, exist_ok=True)
-case_path.write_text(json.dumps(case, indent=2) + "\n", encoding="utf-8")
+})
+
+write_case("reject-internal-bore.json", {
+    "entry": "create",
+    "description": "Refuse an internal cylindrical face rather than inserting a hidden sleeve.",
+    "design": design_name,
+    "params": {"faces": [selection(inner, [6, 0, 10])]},
+    "expect": {
+        "error": "invalid_input",
+        "message": "Only external cylindrical faces are supported.",
+        "model": {"body_count": 1}
+    }
+})
