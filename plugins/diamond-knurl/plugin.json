@@ -7,7 +7,7 @@
   "capabilities": ["commands@0.2"],
   "runtime": {
     "module": "plugin.wasm",
-    "commands": ["model.faces", "inspect.classify_points", "file.insert_mesh"],
+    "commands": ["model.faces", "inspect.face_kernel_info", "inspect.classify_points", "file.insert_mesh"],
     "entries": [{
       "name": "create",
       "effect": "edit",
