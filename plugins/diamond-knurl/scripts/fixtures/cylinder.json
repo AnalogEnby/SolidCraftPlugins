@@ -16,6 +16,18 @@
       }
     },
     {
+      "command": "solid.cylinder",
+      "params": {
+        "base": [0, 0, -1],
+        "radius": 6,
+        "height": 22,
+        "axis": "Z",
+        "operation": "cut",
+        "targets": ["Knurl target"],
+        "name": "Through bore"
+      }
+    },
+    {
       "command": "model.faces",
       "params": {"body": "Knurl target"}
     }
