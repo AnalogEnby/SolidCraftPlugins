@@ -209,7 +209,7 @@ mod tests {
                     .map(|value| value.parse::<usize>().unwrap() - 1)
                     .collect();
                 assert_eq!(indices.len(), 3);
-                assert!(indices.iter().all(|index| *index < vertices || *index < 180_000));
+                assert!(indices.iter().all(|index| *index < vertices));
                 for (a, b) in [(indices[0], indices[1]), (indices[1], indices[2]), (indices[2], indices[0])] {
                     let (key, direction) = if a < b { ((a, b), 1) } else { ((b, a), -1) };
                     let edge = edges.entry(key).or_insert((0, 0));
