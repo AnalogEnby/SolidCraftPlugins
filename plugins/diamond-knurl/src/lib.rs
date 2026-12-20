@@ -342,11 +342,9 @@ mod tests {
             length,
             KnurlSpec { pitch, depth, angle_deg: 45.0, margin: 0.2, overlap: 0.2 },
         ).unwrap();
-        let around = ((2.0 * PI * radius / pitch * 6.0).ceil() as usize).clamp(96, 512);
-        let along = ((length / pitch * 8.0).ceil()).max(8.0) as usize;
-        let outer_vertices = around * (along + 1);
-        let radii: Vec<f64> = obj.lines()
-            .filter(|line| line.starts_with("v "))
+        let vertex_lines: Vec<&str> = obj.lines().filter(|line| line.starts_with("v ")).collect();
+        let outer_vertices = vertex_lines.len() / 2;
+        let radii: Vec<f64> = vertex_lines.iter()
             .take(outer_vertices)
             .map(|line| {
                 let mut values = line.split_whitespace().skip(1).map(|v| v.parse::<f64>().unwrap());
