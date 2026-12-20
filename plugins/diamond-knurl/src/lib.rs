@@ -267,6 +267,11 @@ impl Guest for Plugin {
         let model:Value=serde_json::from_str(&reply).map_err(|e|invalid("faces",e))?;
         let face=model.get("faces").and_then(Value::as_array).and_then(|a|a.iter().find(|f|f.get("index").and_then(Value::as_u64)==Some(index))).ok_or_else(||invalid("faces","Selected face no longer exists."))?;
         if face.get("surface_type").and_then(Value::as_str)!=Some("cylinder") {return Err(invalid("faces","Selected face is not an analytic cylinder."));}
+        let kernel_reply=commands::run("inspect.face_kernel_info",&json!({"body":body,"face":index}).to_string())?;
+        let kernel_info:Value=serde_json::from_str(&kernel_reply).map_err(|e|invalid("faces",e))?;
+        if kernel_info.get("seam_edges").and_then(Value::as_u64).unwrap_or(0)==0 {
+            return Err(invalid("faces","Select a complete 360-degree cylindrical side face, not a partial cylindrical patch."));
+        }
         let cyl=face.get("cylinder").ok_or_else(||invalid("faces","Cylinder data is missing."))?;
         let origin=vec3(&cyl["origin"])?; let axis=vec3(&cyl["axis"])?;
         let radius=cyl["radius"].as_f64().ok_or_else(||invalid("faces","Cylinder radius is missing."))?;
