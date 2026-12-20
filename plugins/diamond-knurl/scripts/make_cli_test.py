@@ -85,6 +85,7 @@ write_case("insert-mesh.json", {
     "description": "Import a valid pre-generated OBJ from the approved mesh folder.",
     "design": design_name,
     "grants": {
+        "command_groups": ["file"],
         "folders": [{"name": "mesh", "read": True, "write": True, "from": "mesh"}]
     },
     "expect": {
