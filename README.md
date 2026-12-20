@@ -207,8 +207,8 @@ bash build.sh
 ```
 
 The build produces `dist/diamond-knurl-0.4.0.zip` only after compiling and validating the WASM
-component. The generated mesh is a separate component; use a supported Boolean/mesh union if a
-single printable solid is required.
+component. CI also runs a SolidCraft 0.67.0 host test on a generated cylinder. The generated mesh
+is a separate component; use a supported Boolean/mesh union if a single printable solid is required.
 
 Source: [Diamond Knurl](plugins/diamond-knurl/README.md).
 
