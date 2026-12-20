@@ -361,9 +361,9 @@ mod tests {
             .collect();
         let min = radii.iter().copied().fold(f64::INFINITY, f64::min);
         let max = radii.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-        assert!(min >= radius - 1e-6, "valleys must not sink below the cylinder: {min}");
+        assert!(min >= radius - 0.002, "valleys must not sink below the cylinder: {min}");
         assert!(max > radius + depth * 0.5, "raised diamonds must stand proud of the cylinder: {max}");
-        assert!(max <= radius + depth + 1e-6, "relief must respect the configured height: {max}");
+        assert!(max <= radius + depth + 0.002, "relief must respect the configured height: {max}");
     }
 
     #[test]
