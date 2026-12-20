@@ -78,70 +78,163 @@ struct KnurlSpec {
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
-fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec) -> Result<String, KnurlError> {
+fn build_obj(
+    origin: V3,
+    axis: V3,
+    radius: f64,
+    length: f64,
+    spec: KnurlSpec,
+    n: usize,
+    nz: usize,
+) -> String {
     let KnurlSpec { pitch, depth, angle_deg, margin, overlap } = spec;
-    for (field,v) in [("radius",radius),("length",length),("pitch_mm",pitch),("depth_mm",depth),("overlap_mm",overlap)] {
-        if !v.is_finite() || v<=0.0 { return Err(KnurlError::new(field,"Must be finite and positive.")); }
-    }
-    if !angle_deg.is_finite() || !(0.0<angle_deg && angle_deg<90.0) { return Err(KnurlError::new("angle_deg","Must be between 0 and 90 degrees.")); }
-    if !margin.is_finite() || margin<0.0 || margin>=length*0.5 { return Err(KnurlError::new("edge_margin_mm","Must be finite and less than half the face length.")); }
-    if depth>=radius*0.5 || overlap>=radius { return Err(KnurlError::new("depth_mm","Depth or overlap is too large for this radius.")); }
-    if ![origin.0,origin.1,origin.2].iter().all(|v|v.is_finite()) { return Err(KnurlError::new("faces","Cylinder origin must be finite.")); }
-    let axis_len=axis.norm();
-    if !axis_len.is_finite() || axis_len<1e-12 { return Err(KnurlError::new("faces","Cylinder axis must be non-zero and finite.")); }
-    let axis=axis.unit();
-    let reference=if axis.2.abs()>0.9 {V3(1.0,0.0,0.0)} else {V3(0.0,0.0,1.0)};
-    let u_axis=axis.cross(reference).unit();
-    let v_axis=axis.cross(u_axis).unit();
-    let circumference=2.0*PI*radius;
-    const MAX_VERTICES:usize=180_000;
-    let n=((circumference/pitch*6.0).ceil() as usize).clamp(96,512);
-    let steps=((length/pitch*8.0).ceil()).max(8.0);
-    if !steps.is_finite() || steps>MAX_VERTICES as f64 { return Err(KnurlError::new("pitch_mm","Requested dimensions exceed the safe mesh budget.")); }
-    let nz=steps as usize;
-    let count=2usize.saturating_mul(n).saturating_mul(nz+1);
-    if count>MAX_VERTICES { return Err(KnurlError::new("pitch_mm",format!("Mesh requires {count} vertices; limit is {MAX_VERTICES}. Increase spacing or reduce face size."))); }
-    let inner=radius-overlap;
-    let angle=angle_deg.to_radians();
-    let (ca,sa)=(angle.cos(),angle.sin());
-    let base=origin.sub(axis.mul(length*0.5));
-    let mut out=String::with_capacity(count*64);
+    let inner = radius - overlap;
+    let angle = angle_deg.to_radians();
+    let (ca, sa) = (angle.cos(), angle.sin());
+    let base = origin.sub(axis.mul(length * 0.5));
+    let count = 2 * n * (nz + 1);
+    let mut out = String::with_capacity(count * 48);
     out.push_str("# Diamond Knurl 0.4.0; closed annular sleeve; millimetres\n");
     for layer in 0..2 {
         for j in 0..=nz {
-            let z=length*j as f64/nz as f64;
-            let envelope=if margin==0.0 {1.0} else {smoothstep(z/margin).min(smoothstep((length-z)/margin))};
+            let z = length * j as f64 / nz as f64;
+            let envelope = if margin == 0.0 {
+                1.0
+            } else {
+                smoothstep(z / margin).min(smoothstep((length - z) / margin))
+            };
             for i in 0..n {
-                let theta=2.0*PI*i as f64/n as f64;
-                let arc=circumference*i as f64/n as f64;
-                let a=2.0*PI*(z*ca-arc*sa)/pitch;
-                let b=2.0*PI*(z*ca+arc*sa)/pitch;
-                let ridge=a.sin().powi(2).min(b.sin().powi(2));
-                let r=if layer==0 {radius+depth*envelope*ridge} else {inner};
-                let radial=u_axis.mul(theta.cos()).add(v_axis.mul(theta.sin()));
-                let p=base.add(axis.mul(z)).add(radial.mul(r));
-                out.push_str(&format!("v {:.8} {:.8} {:.8}\n",p.0,p.1,p.2));
+                let theta = 2.0 * PI * i as f64 / n as f64;
+                let arc = 2.0 * PI * radius * i as f64 / n as f64;
+                let a = 2.0 * PI * (z * ca - arc * sa) / pitch;
+                let b = 2.0 * PI * (z * ca + arc * sa) / pitch;
+                let ridge = a.sin().powi(2).min(b.sin().powi(2));
+                let r = if layer == 0 { radius + depth * envelope * ridge } else { inner };
+                let radial = u_axis(axis).mul(theta.cos()).add(v_axis(axis).mul(theta.sin()));
+                let point = base.add(axis.mul(z)).add(radial.mul(r));
+                out.push_str(&format!("v {:.2} {:.2} {:.2}\n", point.0, point.1, point.2));
             }
         }
     }
-    let layer=(nz+1)*n;
+    let layer = (nz + 1) * n;
     out.push_str("s 1\n");
-    for j in 0..nz { for i in 0..n {
-        let a=j*n+i+1; let b=j*n+(i+1)%n+1; let c=(j+1)*n+(i+1)%n+1; let d=(j+1)*n+i+1;
-        out.push_str(&format!("f {a} {b} {c}\nf {a} {c} {d}\n"));
-    }}
+    for j in 0..nz {
+        for i in 0..n {
+            let a = j * n + i + 1;
+            let b = j * n + (i + 1) % n + 1;
+            let c = (j + 1) * n + (i + 1) % n + 1;
+            let d = (j + 1) * n + i + 1;
+            out.push_str(&format!("f {a} {b} {c}\nf {a} {c} {d}\n"));
+        }
+    }
     out.push_str("s 2\n");
-    for j in 0..nz { for i in 0..n {
-        let a=j*n+i+1+layer; let b=j*n+(i+1)%n+1+layer; let c=(j+1)*n+(i+1)%n+1+layer; let d=(j+1)*n+i+1+layer;
-        out.push_str(&format!("f {a} {c} {b}\nf {a} {d} {c}\n"));
-    }}
+    for j in 0..nz {
+        for i in 0..n {
+            let a = j * n + i + 1 + layer;
+            let b = j * n + (i + 1) % n + 1 + layer;
+            let c = (j + 1) * n + (i + 1) % n + 1 + layer;
+            let d = (j + 1) * n + i + 1 + layer;
+            out.push_str(&format!("f {a} {c} {b}\nf {a} {d} {c}\n"));
+        }
+    }
     out.push_str("s off\n");
-    for (j,reverse) in [(0usize,false),(nz,true)] { for i in 0..n {
-        let o=j*n+i+1; let on=j*n+(i+1)%n+1; let inn=layer+j*n+i+1; let innn=layer+j*n+(i+1)%n+1;
-        if reverse {out.push_str(&format!("f {o} {innn} {inn}\nf {o} {on} {innn}\n"));}
-        else {out.push_str(&format!("f {o} {inn} {innn}\nf {o} {innn} {on}\n"));}
-    }}
-    Ok(out)
+    for (j, reverse) in [(0usize, false), (nz, true)] {
+        for i in 0..n {
+            let outer = j * n + i + 1;
+            let outer_next = j * n + (i + 1) % n + 1;
+            let inner = layer + j * n + i + 1;
+            let inner_next = layer + j * n + (i + 1) % n + 1;
+            if reverse {
+                out.push_str(&format!("f {outer} {inner_next} {inner}\nf {outer} {outer_next} {inner_next}\n"));
+            } else {
+                out.push_str(&format!("f {outer} {inner} {inner_next}\nf {outer} {inner_next} {outer_next}\n"));
+            }
+        }
+    }
+    out
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn u_axis(axis: V3) -> V3 {
+    let reference = if axis.2.abs() > 0.9 { V3(1.0, 0.0, 0.0) } else { V3(0.0, 0.0, 1.0) };
+    axis.cross(reference).unit()
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn v_axis(axis: V3) -> V3 {
+    let reference = if axis.2.abs() > 0.9 { V3(1.0, 0.0, 0.0) } else { V3(0.0, 0.0, 1.0) };
+    axis.cross(axis.cross(reference).unit()).unit()
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec) -> Result<String, KnurlError> {
+    let KnurlSpec { pitch, depth, angle_deg, margin, overlap } = spec;
+    for (field, value) in [("radius", radius), ("length", length), ("pitch_mm", pitch), ("depth_mm", depth), ("overlap_mm", overlap)] {
+        if !value.is_finite() || value <= 0.0 {
+            return Err(KnurlError::new(field, "Must be finite and positive."));
+        }
+    }
+    if !angle_deg.is_finite() || !(0.0 < angle_deg && angle_deg < 90.0) {
+        return Err(KnurlError::new("angle_deg", "Must be between 0 and 90 degrees."));
+    }
+    if !margin.is_finite() || margin < 0.0 || margin >= length * 0.5 {
+        return Err(KnurlError::new("edge_margin_mm", "Must be finite and less than half the face length."));
+    }
+    if depth >= radius * 0.5 || overlap >= radius {
+        return Err(KnurlError::new("depth_mm", "Depth or overlap is too large for this radius."));
+    }
+    if ![origin.0, origin.1, origin.2].iter().all(|value| value.is_finite()) {
+        return Err(KnurlError::new("faces", "Cylinder origin must be finite."));
+    }
+    let axis_len = axis.norm();
+    if !axis_len.is_finite() || axis_len < 1e-12 {
+        return Err(KnurlError::new("faces", "Cylinder axis must be non-zero and finite."));
+    }
+    let axis = axis.unit();
+    let circumference = 2.0 * PI * radius;
+    const MAX_VERTICES: usize = 180_000;
+    const MAX_FILE_BYTES: usize = 900_000;
+    let angle = angle_deg.to_radians();
+    let (ca, sa) = (angle.cos(), angle.sin());
+    let min_n = (circumference / pitch * 4.0 * sa).ceil().max(96.0) as usize;
+    let min_nz = (length / pitch * 4.0 * ca).ceil().max(8.0) as usize;
+    if min_n > 512 || min_n.saturating_mul(2).saturating_mul(min_nz + 1) > MAX_VERTICES {
+        return Err(KnurlError::new(
+            "pitch_mm",
+            "This cylinder and groove spacing exceed the 1 MiB host file limit at the minimum safe mesh resolution. Increase groove spacing or reduce the cylinder size.",
+        ));
+    }
+    let mut n = (circumference / pitch * 6.0 * sa).ceil().max(min_n as f64).min(512.0) as usize;
+    let mut nz = (length / pitch * 6.0 * ca).ceil().max(min_nz as f64).min(MAX_VERTICES as f64) as usize;
+    loop {
+        let count = 2usize.saturating_mul(n).saturating_mul(nz + 1);
+        if count > MAX_VERTICES {
+            let factor = (MAX_VERTICES as f64 / count as f64).sqrt() * 0.98;
+            let next_n = ((n as f64 * factor).floor() as usize).max(min_n);
+            let next_nz = ((nz as f64 * factor).floor() as usize).max(min_nz);
+            if next_n == n && next_nz == nz {
+                return Err(KnurlError::new("pitch_mm", "Requested mesh exceeds the safe vertex budget."));
+            }
+            n = next_n;
+            nz = next_nz;
+            continue;
+        }
+        let obj = build_obj(origin, axis, radius, length, spec, n, nz);
+        if obj.len() <= MAX_FILE_BYTES {
+            return Ok(obj);
+        }
+        let factor = (MAX_FILE_BYTES as f64 / obj.len() as f64).sqrt() * 0.98;
+        let next_n = ((n as f64 * factor).floor() as usize).max(min_n);
+        let next_nz = ((nz as f64 * factor).floor() as usize).max(min_nz);
+        if next_n == n && next_nz == nz {
+            return Err(KnurlError::new(
+                "pitch_mm",
+                "This cylinder and groove spacing exceed the 1 MiB host file limit at the minimum safe mesh resolution. Increase groove spacing or reduce the cylinder size.",
+            ));
+        }
+        n = next_n;
+        nz = next_nz;
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
