@@ -190,6 +190,30 @@ under `examples/`.
 
 ---
 
+## Diamond Knurl
+
+Create real crossed-helical diamond knurl relief on a selected full cylindrical face. The current
+prototype inserts a closed annular OBJ mesh as a separate component; it does not fuse it with the
+source B-rep. Requires SolidCraft 0.67.0 or later. This is an experimental development plugin,
+not yet runtime-verified in the desktop GUI.
+
+### Build and check
+
+```sh
+bash tools/bootstrap.sh
+cd plugins/diamond-knurl
+bash scripts/check.sh
+bash build.sh
+```
+
+The build produces `dist/diamond-knurl-0.4.0.zip` only after compiling and validating the WASM
+component. The generated mesh is a separate component; use a supported Boolean/mesh union if a
+single printable solid is required.
+
+Source: [Diamond Knurl](plugins/diamond-knurl/README.md).
+
+---
+
 ## All plugins
 
 ### Requirements

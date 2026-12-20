@@ -1,0 +1,139 @@
+//! Experimental SolidCraft diamond-knurl mesh plugin.
+#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
+
+use craft::plugin::{commands, files};
+use craft::plugin::types::{FieldFailure, PluginError};
+use exports::craft::plugin::entry::Guest;
+use serde_json::{json, Value};
+use std::f64::consts::PI;
+
+struct Plugin;
+#[derive(Clone, Copy)]
+struct V3(f64, f64, f64);
+impl V3 {
+    fn add(self, b: Self) -> Self { Self(self.0+b.0,self.1+b.1,self.2+b.2) }
+    fn sub(self, b: Self) -> Self { Self(self.0-b.0,self.1-b.1,self.2-b.2) }
+    fn mul(self, s: f64) -> Self { Self(self.0*s,self.1*s,self.2*s) }
+    fn dot(self, b: Self) -> f64 { self.0*b.0+self.1*b.1+self.2*b.2 }
+    fn cross(self, b: Self) -> Self { Self(self.1*b.2-self.2*b.1,self.2*b.0-self.0*b.2,self.0*b.1-self.1*b.0) }
+    fn norm(self) -> f64 { self.dot(self).sqrt() }
+    fn unit(self) -> Self { self.mul(1.0/self.norm()) }
+}
+fn invalid(field: &str, reason: impl ToString) -> PluginError {
+    PluginError::InvalidInput(FieldFailure { field: field.into(), reason: reason.to_string() })
+}
+fn vec3(v: &Value) -> Result<V3, PluginError> {
+    let a=v.as_array().filter(|a|a.len()==3).ok_or_else(||invalid("faces","Expected a 3D vector."))?;
+    let x=a[0].as_f64().ok_or_else(||invalid("faces","Invalid vector."))?;
+    let y=a[1].as_f64().ok_or_else(||invalid("faces","Invalid vector."))?;
+    let z=a[2].as_f64().ok_or_else(||invalid("faces","Invalid vector."))?;
+    Ok(V3(x,y,z))
+}
+fn smoothstep(t:f64)->f64 { let x=t.clamp(0.0,1.0); x*x*(3.0-2.0*x) }
+
+fn generate_obj(origin:V3, axis:V3, radius:f64, length:f64, pitch:f64, depth:f64,
+ angle_deg:f64, margin:f64, overlap:f64)->Result<String,PluginError>{
+    for (field,v) in [("radius",radius),("length",length),("pitch_mm",pitch),("depth_mm",depth),("overlap_mm",overlap)] {
+        if !v.is_finite() || v<=0.0 { return Err(invalid(field,"Must be finite and positive.")); }
+    }
+    if !angle_deg.is_finite() || !(0.0<angle_deg && angle_deg<90.0) { return Err(invalid("angle_deg","Must be between 0 and 90 degrees.")); }
+    if !margin.is_finite() || margin<0.0 || margin>=length*0.5 { return Err(invalid("edge_margin_mm","Must be finite and less than half the face length.")); }
+    if depth>=radius*0.5 || overlap>=radius { return Err(invalid("depth_mm","Depth or overlap is too large for this radius.")); }
+    if ![origin.0,origin.1,origin.2].iter().all(|v|v.is_finite()) { return Err(invalid("faces","Cylinder origin must be finite.")); }
+    let axis_len=axis.norm();
+    if !axis_len.is_finite() || axis_len<1e-12 { return Err(invalid("faces","Cylinder axis must be non-zero and finite.")); }
+    let axis=axis.unit();
+    let reference=if axis.2.abs()>0.9 {V3(1.0,0.0,0.0)} else {V3(0.0,0.0,1.0)};
+    let u_axis=axis.cross(reference).unit();
+    let v_axis=axis.cross(u_axis).unit();
+    let circumference=2.0*PI*radius;
+    const MAX_VERTICES:usize=180_000;
+    let n=((circumference/pitch*6.0).ceil() as usize).clamp(96,512);
+    let steps=((length/pitch*8.0).ceil()).max(8.0);
+    if !steps.is_finite() || steps>MAX_VERTICES as f64 { return Err(invalid("pitch_mm","Requested dimensions exceed the safe mesh budget.")); }
+    let nz=steps as usize;
+    let count=2usize.saturating_mul(n).saturating_mul(nz+1);
+    if count>MAX_VERTICES { return Err(invalid("pitch_mm",format!("Mesh requires {count} vertices; limit is {MAX_VERTICES}. Increase spacing or reduce face size."))); }
+    let inner=radius-overlap;
+    let angle=angle_deg.to_radians();
+    let (ca,sa)=(angle.cos(),angle.sin());
+    let base=origin.sub(axis.mul(length*0.5));
+    let mut out=String::with_capacity(count*64);
+    out.push_str("# Diamond Knurl 0.4.0; closed annular sleeve; millimetres\n");
+    for layer in 0..2 {
+        for j in 0..=nz {
+            let z=length*j as f64/nz as f64;
+            let envelope=if margin==0.0 {1.0} else {smoothstep(z/margin).min(smoothstep((length-z)/margin))};
+            for i in 0..n {
+                let theta=2.0*PI*i as f64/n as f64;
+                let arc=circumference*i as f64/n as f64;
+                let a=2.0*PI*(z*ca-arc*sa)/pitch;
+                let b=2.0*PI*(z*ca+arc*sa)/pitch;
+                let ridge=a.sin().powi(2).min(b.sin().powi(2));
+                let r=if layer==0 {radius-depth*envelope*(1.0-ridge)} else {inner};
+                let radial=u_axis.mul(theta.cos()).add(v_axis.mul(theta.sin()));
+                let p=base.add(axis.mul(z)).add(radial.mul(r));
+                out.push_str(&format!("v {:.8} {:.8} {:.8}\n",p.0,p.1,p.2));
+            }
+        }
+    }
+    let layer=(nz+1)*n;
+    out.push_str("s 1\n");
+    for j in 0..nz { for i in 0..n {
+        let a=j*n+i+1; let b=j*n+(i+1)%n+1; let c=(j+1)*n+(i+1)%n+1; let d=(j+1)*n+i+1;
+        out.push_str(&format!("f {a} {b} {c}\nf {a} {c} {d}\n"));
+    }}
+    out.push_str("s 2\n");
+    for j in 0..nz { for i in 0..n {
+        let a=j*n+i+1+layer; let b=j*n+(i+1)%n+1+layer; let c=(j+1)*n+(i+1)%n+1+layer; let d=(j+1)*n+i+1+layer;
+        out.push_str(&format!("f {a} {c} {b}\nf {a} {d} {c}\n"));
+    }}
+    out.push_str("s off\n");
+    for (j,reverse) in [(0usize,false),(nz,true)] { for i in 0..n {
+        let o=j*n+i+1; let on=j*n+(i+1)%n+1; let inn=layer+j*n+i+1; let innn=layer+j*n+(i+1)%n+1;
+        if reverse {out.push_str(&format!("f {o} {innn} {inn}\nf {o} {on} {innn}\n"));}
+        else {out.push_str(&format!("f {o} {inn} {innn}\nf {o} {innn} {on}\n"));}
+    }}
+    Ok(out)
+}
+
+impl Guest for Plugin {
+    fn execute(entry:String, params:String)->Result<String,PluginError>{
+        if entry!="create" {return Err(invalid("entry",format!("Unknown entry: {entry}")));}
+        let p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
+        let selected=p.get("faces").and_then(Value::as_array).filter(|a|a.len()==1).ok_or_else(||invalid("faces","Select exactly one cylindrical face."))?;
+        let item=&selected[0];
+        let body=item.get("body").and_then(Value::as_str).ok_or_else(||invalid("faces","Selected face has no body reference."))?;
+        let index=item.get("index").and_then(Value::as_u64).ok_or_else(||invalid("faces","Selected face has no index."))?;
+        let reply=commands::run("model.faces",&json!({"body":body}).to_string())?;
+        let model:Value=serde_json::from_str(&reply).map_err(|e|invalid("faces",e))?;
+        let face=model.get("faces").and_then(Value::as_array).and_then(|a|a.iter().find(|f|f.get("index").and_then(Value::as_u64)==Some(index))).ok_or_else(||invalid("faces","Selected face no longer exists."))?;
+        if face.get("surface_type").and_then(Value::as_str)!=Some("cylinder") {return Err(invalid("faces","Selected face is not an analytic cylinder."));}
+        let cyl=face.get("cylinder").ok_or_else(||invalid("faces","Cylinder data is missing."))?;
+        let origin=vec3(&cyl["origin"])?; let axis=vec3(&cyl["axis"])?;
+        let radius=cyl["radius"].as_f64().ok_or_else(||invalid("faces","Cylinder radius is missing."))?;
+        let centroid=vec3(&face["centroid"])?;
+        let area=face["area"].as_f64().ok_or_else(||invalid("faces","Face area is missing."))?;
+        let length=area/(2.0*PI*radius);
+        if !length.is_finite() || length<=0.0 {return Err(invalid("faces","Could not determine the cylindrical face length."));}
+        let axial_mid=centroid.sub(origin).dot(axis.unit());
+        let axis_origin=origin.add(axis.unit().mul(axial_mid));
+        let get=|key:&str,default:f64|p.get(key).and_then(Value::as_f64).unwrap_or(default);
+        let pitch=get("pitch_mm",1.2); let depth=get("depth_mm",0.25); let angle=get("angle_deg",45.0);
+        let margin=get("edge_margin_mm",0.5); let overlap=get("overlap_mm",0.2);
+        let obj=generate_obj(axis_origin,axis,radius,length,pitch,depth,angle,margin,overlap)?;
+        files::write_file("mesh","diamond-knurl.obj",obj.as_bytes())?;
+        let inserted=commands::run("file.insert_mesh",&json!({"path":"grant:mesh/diamond-knurl.obj","name":"Diamond Knurl","units":"mm","origin":false}).to_string())?;
+        Ok(json!({"created":true,"body":body,"face_index":index,"radius_mm":radius,"length_mm":length,"pitch_mm":pitch,"depth_mm":depth,"angle_deg":angle,"mesh":inserted,"note":"Separate mesh component with overlap; not fused to the source B-rep."}).to_string())
+    }
+}
+export!(Plugin);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn rejects_bad_margin(){assert!(generate_obj(V3(0.0,0.0,0.0),V3(0.0,0.0,1.0),5.0,4.0,1.2,0.25,45.0,2.1,0.2).is_err());}
+    #[test] fn creates_closed_mesh_text(){let s=generate_obj(V3(0.0,0.0,0.0),V3(0.0,0.0,1.0),5.0,4.0,1.2,0.25,45.0,0.2,0.2).unwrap();assert!(s.contains("\nv "));assert!(s.contains("\nf "));assert!(s.contains("\ns 1\n"));assert!(s.contains("\ns 2\n"));assert!(s.contains("\ns off\n"));}
+    #[test] fn enforces_vertex_budget(){assert!(generate_obj(V3(0.0,0.0,0.0),V3(0.0,0.0,1.0),50.0,100.0,0.4,0.25,45.0,0.2,0.2).is_err());}
+}
