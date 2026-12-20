@@ -158,6 +158,24 @@ fn build_obj(
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
+fn closed_helix_angle(circumference: f64, pitch: f64, angle_deg: f64) -> Result<f64, KnurlError> {
+    let requested = angle_deg.to_radians();
+    let periods = (2.0 * circumference * requested.sin() / pitch).round();
+    if !periods.is_finite() || periods < 1.0 {
+        return Err(KnurlError::new("angle_deg", "This pitch and angle cannot form a closed knurl pattern around the cylinder."));
+    }
+    let sine = periods * pitch / (2.0 * circumference);
+    if !sine.is_finite() || !(0.0 < sine && sine < 1.0) {
+        return Err(KnurlError::new("angle_deg", "This pitch and angle cannot form a closed knurl pattern around the cylinder."));
+    }
+    let closed = sine.asin();
+    if (closed - requested).abs().to_degrees() > 2.0 {
+        return Err(KnurlError::new("angle_deg", "The requested pitch and helix angle do not close around this circumference. Adjust pitch or angle by up to 2 degrees."));
+    }
+    Ok(closed.to_degrees())
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
 fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec) -> Result<String, KnurlError> {
     let KnurlSpec { pitch, depth, angle_deg, margin, overlap } = spec;
     for (field, value) in [("radius", radius), ("length", length), ("pitch_mm", pitch), ("depth_mm", depth), ("overlap_mm", overlap)] {
@@ -185,7 +203,8 @@ fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec)
     let circumference = 2.0 * PI * radius;
     const MAX_VERTICES: usize = 180_000;
     const MAX_FILE_BYTES: usize = 900_000;
-    let angle = angle_deg.to_radians();
+    let closed_angle_deg = closed_helix_angle(circumference, pitch, angle_deg)?;
+    let angle = closed_angle_deg.to_radians();
     let (ca, sa) = (angle.cos(), angle.sin());
     let min_n_value = (circumference / pitch * 4.0 * sa).ceil().max(96.0);
     let min_nz_value = (length / pitch * 4.0 * ca).ceil().max(8.0);
@@ -216,7 +235,8 @@ fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec)
             nz = next_nz;
             continue;
         }
-        let obj = build_obj(origin, axis, radius, length, spec, n, nz);
+        let closed_spec = KnurlSpec { angle_deg: closed_angle_deg, ..spec };
+        let obj = build_obj(origin, axis, radius, length, closed_spec, n, nz);
         if obj.len() <= MAX_FILE_BYTES {
             return Ok(obj);
         }
@@ -364,6 +384,14 @@ mod tests {
         assert!(min >= radius - 0.002, "valleys must not sink below the cylinder: {min}");
         assert!(max > radius + depth * 0.5, "raised diamonds must stand proud of the cylinder: {max}");
         assert!(max <= radius + depth + 0.002, "relief must respect the configured height: {max}");
+    }
+
+    #[test]
+    fn closes_the_helical_pattern_at_the_circumferential_seam() {
+        let circumference = 2.0 * PI * 10.0;
+        let angle = closed_helix_angle(circumference, 1.2, 45.0).unwrap().to_radians();
+        let periods = 2.0 * circumference * angle.sin() / 1.2;
+        assert!((periods - periods.round()).abs() < 1e-10);
     }
 
     #[test]
