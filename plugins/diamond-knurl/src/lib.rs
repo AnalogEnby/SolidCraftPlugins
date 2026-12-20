@@ -91,6 +91,9 @@ fn build_obj(
     let inner = radius - overlap;
     let angle = angle_deg.to_radians();
     let (ca, sa) = (angle.cos(), angle.sin());
+    let reference = if axis.2.abs() > 0.9 { V3(1.0, 0.0, 0.0) } else { V3(0.0, 0.0, 1.0) };
+    let u_axis = axis.cross(reference).unit();
+    let v_axis = axis.cross(u_axis).unit();
     let base = origin.sub(axis.mul(length * 0.5));
     let count = 2 * n * (nz + 1);
     let mut out = String::with_capacity(count * 48);
@@ -110,7 +113,7 @@ fn build_obj(
                 let b = 2.0 * PI * (z * ca + arc * sa) / pitch;
                 let ridge = a.sin().powi(2).min(b.sin().powi(2));
                 let r = if layer == 0 { radius + depth * envelope * ridge } else { inner };
-                let radial = u_axis(axis).mul(theta.cos()).add(v_axis(axis).mul(theta.sin()));
+                let radial = u_axis.mul(theta.cos()).add(v_axis.mul(theta.sin()));
                 let point = base.add(axis.mul(z)).add(radial.mul(r));
                 out.push_str(&format!("v {:.2} {:.2} {:.2}\n", point.0, point.1, point.2));
             }
@@ -152,18 +155,6 @@ fn build_obj(
         }
     }
     out
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn u_axis(axis: V3) -> V3 {
-    let reference = if axis.2.abs() > 0.9 { V3(1.0, 0.0, 0.0) } else { V3(0.0, 0.0, 1.0) };
-    axis.cross(reference).unit()
-}
-
-#[cfg(any(target_arch = "wasm32", test))]
-fn v_axis(axis: V3) -> V3 {
-    let reference = if axis.2.abs() > 0.9 { V3(1.0, 0.0, 0.0) } else { V3(0.0, 0.0, 1.0) };
-    axis.cross(axis.cross(reference).unit()).unit()
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
