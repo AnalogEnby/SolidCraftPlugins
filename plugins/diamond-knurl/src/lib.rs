@@ -187,8 +187,14 @@ fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec)
     const MAX_FILE_BYTES: usize = 900_000;
     let angle = angle_deg.to_radians();
     let (ca, sa) = (angle.cos(), angle.sin());
-    let min_n = (circumference / pitch * 4.0 * sa).ceil().max(96.0) as usize;
-    let min_nz = (length / pitch * 4.0 * ca).ceil().max(8.0) as usize;
+    let min_n_value = (circumference / pitch * 4.0 * sa).ceil().max(96.0);
+    let min_nz_value = (length / pitch * 4.0 * ca).ceil().max(8.0);
+    if !circumference.is_finite() || !min_n_value.is_finite() || !min_nz_value.is_finite()
+        || min_nz_value > MAX_VERTICES as f64 {
+        return Err(KnurlError::new("pitch_mm", "Requested dimensions exceed the safe mesh budget."));
+    }
+    let min_n = min_n_value as usize;
+    let min_nz = min_nz_value as usize;
     if min_n > 512 || min_n.saturating_mul(2).saturating_mul(min_nz + 1) > MAX_VERTICES {
         return Err(KnurlError::new(
             "pitch_mm",
