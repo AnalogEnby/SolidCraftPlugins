@@ -36,7 +36,7 @@ With SolidCraft 0.67.0 or later:
 SOLIDCRAFT_CLI=/path/to/solidcraft-cli bash scripts/cli-test.sh
 ```
 
-This creates a real hollow cylinder through the SolidCraft CLI, discovers both cylindrical faces from `model.faces`, verifies that the external face produces the granted OBJ file, and verifies that the internal bore is refused instead of receiving a hidden sleeve. The separate Insert command must be run after Generate has completed. CI runs these host tests as well as the package check.
+This creates a real hollow cylinder through the SolidCraft CLI, discovers both cylindrical faces from `model.faces`, verifies that the external face produces the granted OBJ file, and verifies that the internal bore is refused instead of receiving a hidden sleeve. It also runs the separate Insert entry against an isolated, pre-seeded valid OBJ fixture and verifies that SolidCraft adds a second mesh body. The host test harness gives every case a fresh session and file folder, so this checks insertion independently; it does not yet prove the two user actions share the same approved folder in a live GUI session. CI runs these host tests as well as the package check.
 
 ## Status
 
