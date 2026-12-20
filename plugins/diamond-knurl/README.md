@@ -10,14 +10,24 @@ The plugin generates a closed annular OBJ sleeve with two crossing helical groov
 
 ## Build
 
-Requires Rust/rustup, Cargo, the wasm32-unknown-unknown target, wasm-tools and solidcraft-cli (SolidCraft 0.67.0+).
+Requires Rust/rustup, Cargo, the wasm32-unknown-unknown target and wasm-tools.
 
 ```sh
 bash scripts/check.sh
 bash build.sh
 ```
 
-The build compiles a WASM component, validates the package with solidcraft-cli, and creates `dist/diamond-knurl-0.4.0.zip`. The archive contains exactly one `plugin.json` and the component `plugin.wasm`.
+The build compiles and validates the WASM component and creates `dist/diamond-knurl-0.4.0.zip`. The archive contains exactly one `plugin.json` and the component `plugin.wasm`.
+
+## Host test
+
+With SolidCraft 0.67.0 or later:
+
+```sh
+SOLIDCRAFT_CLI=/path/to/solidcraft-cli bash scripts/cli-test.sh
+```
+
+This creates a real analytic cylinder through the SolidCraft CLI, discovers its cylindrical face from `model.faces`, runs the plugin through `solidcraft-cli plugin test`, and checks the inserted mesh body and granted OBJ file. CI runs this host test as well as the package check.
 
 ## Status
 
