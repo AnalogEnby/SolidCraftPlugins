@@ -27,7 +27,7 @@ With SolidCraft 0.67.0 or later:
 SOLIDCRAFT_CLI=/path/to/solidcraft-cli bash scripts/cli-test.sh
 ```
 
-This creates a real analytic cylinder through the SolidCraft CLI, discovers its cylindrical face from `model.faces`, runs the plugin through `solidcraft-cli plugin test`, and checks the inserted mesh body and granted OBJ file. CI runs this host test as well as the package check.
+This creates a real hollow cylinder through the SolidCraft CLI, discovers both cylindrical faces from `model.faces`, verifies that the external face produces a mesh body and granted OBJ file, and verifies that the internal bore is refused instead of receiving a hidden sleeve. CI runs these host tests as well as the package check.
 
 ## Status
 
