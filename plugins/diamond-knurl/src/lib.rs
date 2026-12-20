@@ -117,7 +117,7 @@ fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec)
                 let a=2.0*PI*(z*ca-arc*sa)/pitch;
                 let b=2.0*PI*(z*ca+arc*sa)/pitch;
                 let ridge=a.sin().powi(2).min(b.sin().powi(2));
-                let r=if layer==0 {radius-depth*envelope*(1.0-ridge)} else {inner};
+                let r=if layer==0 {radius+depth*envelope*ridge} else {inner};
                 let radial=u_axis.mul(theta.cos()).add(v_axis.mul(theta.sin()));
                 let p=base.add(axis.mul(z)).add(radial.mul(r));
                 out.push_str(&format!("v {:.8} {:.8} {:.8}\n",p.0,p.1,p.2));
@@ -185,5 +185,38 @@ mod tests {
     use super::*;
     #[test] fn rejects_bad_margin(){assert!(generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 5.0, 4.0, KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 2.1, overlap: 0.2 }).is_err());}
     #[test] fn creates_closed_mesh_text(){let s=generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 5.0, 4.0, KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 0.2, overlap: 0.2 }).unwrap();assert!(s.contains("\nv "));assert!(s.contains("\nf "));assert!(s.contains("\ns 1\n"));assert!(s.contains("\ns 2\n"));assert!(s.contains("\ns off\n"));}
+    #[test]
+    fn raised_relief_projects_beyond_the_base_radius() {
+        let radius = 5.0;
+        let length = 4.0;
+        let pitch = 1.2;
+        let depth = 0.25;
+        let obj = generate_obj(
+            V3(0.0, 0.0, 0.0),
+            V3(0.0, 0.0, 1.0),
+            radius,
+            length,
+            KnurlSpec { pitch, depth, angle_deg: 45.0, margin: 0.2, overlap: 0.2 },
+        ).unwrap();
+        let around = ((2.0 * PI * radius / pitch * 6.0).ceil() as usize).clamp(96, 512);
+        let along = ((length / pitch * 8.0).ceil()).max(8.0) as usize;
+        let outer_vertices = around * (along + 1);
+        let radii: Vec<f64> = obj.lines()
+            .filter(|line| line.starts_with("v "))
+            .take(outer_vertices)
+            .map(|line| {
+                let mut values = line.split_whitespace().skip(1).map(|v| v.parse::<f64>().unwrap());
+                let x = values.next().unwrap();
+                let y = values.next().unwrap();
+                (x * x + y * y).sqrt()
+            })
+            .collect();
+        let min = radii.iter().copied().fold(f64::INFINITY, f64::min);
+        let max = radii.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        assert!(min >= radius - 1e-6, "valleys must not sink below the cylinder: {min}");
+        assert!(max > radius + depth * 0.5, "raised diamonds must stand proud of the cylinder: {max}");
+        assert!(max <= radius + depth + 1e-6, "relief must respect the configured height: {max}");
+    }
+
     #[test] fn enforces_vertex_budget(){assert!(generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 50.0, 100.0, KnurlSpec { pitch: 0.4, depth: 0.25, angle_deg: 45.0, margin: 0.2, overlap: 0.2 }).is_err());}
 }
