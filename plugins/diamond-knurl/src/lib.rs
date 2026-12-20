@@ -360,5 +360,17 @@ mod tests {
         assert!(max <= radius + depth + 1e-6, "relief must respect the configured height: {max}");
     }
 
+    #[test]
+    fn default_cylinder_mesh_fits_the_host_file_limit() {
+        let obj = generate_obj(
+            V3(0.0, 0.0, 0.0),
+            V3(0.0, 0.0, 1.0),
+            10.0,
+            20.0,
+            KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 0.5, overlap: 0.2 },
+        ).unwrap();
+        assert!(obj.len() <= 900_000, "OBJ size {} exceeds the safe host file budget", obj.len());
+    }
+
     #[test] fn enforces_vertex_budget(){assert!(generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 50.0, 100.0, KnurlSpec { pitch: 0.4, depth: 0.25, angle_deg: 45.0, margin: 0.2, overlap: 0.2 }).is_err());}
 }
