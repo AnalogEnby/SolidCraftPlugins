@@ -115,7 +115,7 @@ fn build_obj(
                 let r = if layer == 0 { radius + depth * envelope * ridge } else { inner };
                 let radial = u_axis.mul(theta.cos()).add(v_axis.mul(theta.sin()));
                 let point = base.add(axis.mul(z)).add(radial.mul(r));
-                out.push_str(&format!("v {:.2} {:.2} {:.2}\n", point.0, point.1, point.2));
+                out.push_str(&format!("v {:.3} {:.3} {:.3}\n", point.0, point.1, point.2));
             }
         }
     }
