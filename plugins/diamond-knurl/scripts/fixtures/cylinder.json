@@ -1,0 +1,23 @@
+{
+  "commands": [
+    {
+      "command": "file.new",
+      "params": {"name": "Diamond Knurl host test"}
+    },
+    {
+      "command": "solid.cylinder",
+      "params": {
+        "body_name": "Knurl target",
+        "base": [0, 0, 0],
+        "radius": 10,
+        "height": 20,
+        "axis": "Z",
+        "operation": "new"
+      }
+    },
+    {
+      "command": "model.faces",
+      "params": {"body": "Knurl target"}
+    }
+  ]
+}
