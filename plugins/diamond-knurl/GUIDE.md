@@ -7,4 +7,4 @@
 
 The generated knurl is a separate mesh sleeve: the diamond ridges stand proud of the original cylinder surface, the valleys meet the base radius, and the inner wall overlaps the cylinder. It is not fused to the source body. Use a Boolean or mesh union where a single printable body is required.
 
-Only complete analytic cylinders are supported by this initial adapter. Partial cylindrical patches, cones and multi-face selection are not supported. The geometry is not yet GUI/runtime verified; use a copy of your design when testing.
+Only complete analytic external cylinders are supported by this initial adapter. Internal bores and placed assembly occurrences are refused. Partial cylindrical patches, cones and multi-face selection are not supported. The geometry is not yet GUI/runtime verified; use a copy of your design when testing.
