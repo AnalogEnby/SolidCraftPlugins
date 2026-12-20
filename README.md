@@ -192,7 +192,7 @@ under `examples/`.
 
 ## Diamond Knurl
 
-Create real crossed-helical diamond knurl relief on a selected full cylindrical face. The current
+Create real crossed-helical diamond knurl relief on a selected full external cylindrical face. The current
 prototype inserts a closed annular OBJ mesh as a separate component; it does not fuse it with the
 source B-rep. Requires SolidCraft 0.67.0 or later. This is an experimental development plugin,
 not yet runtime-verified in the desktop GUI.
