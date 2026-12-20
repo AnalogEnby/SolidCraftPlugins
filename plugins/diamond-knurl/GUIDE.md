@@ -1,6 +1,6 @@
 # Diamond Knurl — experimental guide
 
-1. Select one complete cylindrical side face.
+1. Select one complete external cylindrical side face.
 2. Run **Diamond Knurl** from the Model menu or ribbon.
 3. Set groove spacing, relief height, crossing angle, edge margin and overlap.
 4. Run **Create**.
