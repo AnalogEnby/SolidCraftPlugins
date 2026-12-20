@@ -10,5 +10,5 @@ mkdir -p "$stage"
   --save "$stage/cylinder.sc" --json-out "$stage/fixture-results.json"
 mkdir -p dist/package/tests
 cp "$stage/cylinder.sc" dist/package/tests/cylinder.sc
-python3 scripts/make_cli_test.py "$stage/fixture-results.json" cylinder.sc dist/package/tests/cylinder.json
+python3 scripts/make_cli_test.py "$stage/fixture-results.json" cylinder.sc dist/package/tests
 "$cli" plugin test dist/package --require-cases
