@@ -9,7 +9,9 @@ use craft::plugin::{commands, files};
 use craft::plugin::types::{FieldFailure, PluginError};
 #[cfg(target_arch = "wasm32")]
 use exports::craft::plugin::entry::Guest;
-use serde_json::{json, Value};
+use serde_json::Value;
+#[cfg(target_arch = "wasm32")]
+use serde_json::json;
 use std::f64::consts::PI;
 
 #[cfg(target_arch = "wasm32")]
@@ -25,8 +27,28 @@ impl V3 {
     fn norm(self) -> f64 { self.dot(self).sqrt() }
     fn unit(self) -> Self { self.mul(1.0/self.norm()) }
 }
+#[cfg(target_arch = "wasm32")]
 fn invalid(field: &str, reason: impl ToString) -> PluginError {
     PluginError::InvalidInput(FieldFailure { field: field.into(), reason: reason.to_string() })
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct KnurlError {
+    field: String,
+    reason: String,
+}
+
+impl KnurlError {
+    fn new(field: &str, reason: impl ToString) -> Self {
+        Self { field: field.into(), reason: reason.to_string() }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl From<KnurlError> for PluginError {
+    fn from(error: KnurlError) -> Self {
+        invalid(&error.field, error.reason)
+    }
 }
 fn vec3(v: &Value) -> Result<V3, PluginError> {
     let a=v.as_array().filter(|a|a.len()==3).ok_or_else(||invalid("faces","Expected a 3D vector."))?;
@@ -38,9 +60,9 @@ fn vec3(v: &Value) -> Result<V3, PluginError> {
 fn smoothstep(t:f64)->f64 { let x=t.clamp(0.0,1.0); x*x*(3.0-2.0*x) }
 
 fn generate_obj(origin:V3, axis:V3, radius:f64, length:f64, pitch:f64, depth:f64,
- angle_deg:f64, margin:f64, overlap:f64)->Result<String,PluginError>{
+ angle_deg:f64, margin:f64, overlap:f64)->Result<String,KnurlError>{
     for (field,v) in [("radius",radius),("length",length),("pitch_mm",pitch),("depth_mm",depth),("overlap_mm",overlap)] {
-        if !v.is_finite() || v<=0.0 { return Err(invalid(field,"Must be finite and positive.")); }
+        if !v.is_finite() || v<=0.0 { return Err(KnurlError::new(field,"Must be finite and positive.")); }
     }
     if !angle_deg.is_finite() || !(0.0<angle_deg && angle_deg<90.0) { return Err(invalid("angle_deg","Must be between 0 and 90 degrees.")); }
     if !margin.is_finite() || margin<0.0 || margin>=length*0.5 { return Err(invalid("edge_margin_mm","Must be finite and less than half the face length.")); }
@@ -128,7 +150,7 @@ impl Guest for Plugin {
         let get=|key:&str,default:f64|p.get(key).and_then(Value::as_f64).unwrap_or(default);
         let pitch=get("pitch_mm",1.2); let depth=get("depth_mm",0.25); let angle=get("angle_deg",45.0);
         let margin=get("edge_margin_mm",0.5); let overlap=get("overlap_mm",0.2);
-        let obj=generate_obj(axis_origin,axis,radius,length,pitch,depth,angle,margin,overlap)?;
+        let obj=generate_obj(axis_origin,axis,radius,length,pitch,depth,angle,margin,overlap).map_err(PluginError::from)?;
         files::write_file("mesh","diamond-knurl.obj",obj.as_bytes())?;
         let inserted=commands::run("file.insert_mesh",&json!({"path":"grant:mesh/diamond-knurl.obj","name":"Diamond Knurl","units":"mm","origin":false}).to_string())?;
         Ok(json!({"created":true,"body":body,"face_index":index,"radius_mm":radius,"length_mm":length,"pitch_mm":pitch,"depth_mm":depth,"angle_deg":angle,"mesh":inserted,"note":"Separate mesh component with overlap; not fused to the source B-rep."}).to_string())
