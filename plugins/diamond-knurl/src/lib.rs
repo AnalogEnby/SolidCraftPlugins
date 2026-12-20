@@ -161,6 +161,27 @@ impl Guest for Plugin {
         let origin=vec3(&cyl["origin"])?; let axis=vec3(&cyl["axis"])?;
         let radius=cyl["radius"].as_f64().ok_or_else(||invalid("faces","Cylinder radius is missing."))?;
         let centroid=vec3(&face["centroid"])?;
+        let sample=vec3(face.get("point").ok_or_else(||invalid("faces","The cylindrical face has no reliable surface sample point."))?)?;
+        if item.get("occurrence_path").and_then(Value::as_array).is_some_and(|path| !path.is_empty()) {
+            return Err(invalid("faces","Placed assembly occurrences are not supported; edit the source body."));
+        }
+        let axis_unit=axis.unit();
+        let relative=sample.sub(origin);
+        let radial=relative.sub(axis_unit.mul(relative.dot(axis_unit))).unit();
+        let probe=(radius*1e-4).max(0.01).min(radius*0.05);
+        let outside=sample.add(radial.mul(probe));
+        let inside=sample.sub(radial.mul(probe));
+        let classification=commands::run("inspect.classify_points",&json!({
+            "body":body,
+            "points":[[outside.0,outside.1,outside.2],[inside.0,inside.1,inside.2]]
+        }).to_string())?;
+        let classification:Value=serde_json::from_str(&classification).map_err(|e|invalid("faces",e))?;
+        let classes=classification.get("results").and_then(Value::as_array).filter(|r|r.len()==2)
+            .ok_or_else(||invalid("faces","SolidCraft could not classify the cylindrical face sides."))?;
+        if classes[0].get("class").and_then(Value::as_str)!=Some("outside")
+            || classes[1].get("class").and_then(Value::as_str)!=Some("inside") {
+            return Err(invalid("faces","Only external cylindrical faces are supported. Select a cylinder whose material is inside its radius."));
+        }
         let area=face["area"].as_f64().ok_or_else(||invalid("faces","Face area is missing."))?;
         let length=area/(2.0*PI*radius);
         if !length.is_finite() || length<=0.0 {return Err(invalid("faces","Could not determine the cylindrical face length."));}
