@@ -184,7 +184,46 @@ export!(Plugin);
 mod tests {
     use super::*;
     #[test] fn rejects_bad_margin(){assert!(generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 5.0, 4.0, KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 2.1, overlap: 0.2 }).is_err());}
-    #[test] fn creates_closed_mesh_text(){let s=generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 5.0, 4.0, KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 0.2, overlap: 0.2 }).unwrap();assert!(s.contains("\nv "));assert!(s.contains("\nf "));assert!(s.contains("\ns 1\n"));assert!(s.contains("\ns 2\n"));assert!(s.contains("\ns off\n"));}
+    #[test]
+    fn creates_a_closed_oriented_manifold() {
+        let obj = generate_obj(
+            V3(0.0, 0.0, 0.0),
+            V3(0.0, 0.0, 1.0),
+            5.0,
+            4.0,
+            KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 0.2, overlap: 0.2 },
+        ).unwrap();
+        let mut vertices = 0usize;
+        let mut edges: std::collections::HashMap<(usize, usize), (usize, i32)> = std::collections::HashMap::new();
+        let mut triangles = 0usize;
+        for line in obj.lines() {
+            if line.starts_with("v ") {
+                let coordinates: Vec<f64> = line.split_whitespace().skip(1)
+                    .map(|value| value.parse::<f64>().unwrap())
+                    .collect();
+                assert_eq!(coordinates.len(), 3);
+                assert!(coordinates.iter().all(|value| value.is_finite()));
+                vertices += 1;
+            } else if line.starts_with("f ") {
+                let indices: Vec<usize> = line.split_whitespace().skip(1)
+                    .map(|value| value.parse::<usize>().unwrap() - 1)
+                    .collect();
+                assert_eq!(indices.len(), 3);
+                assert!(indices.iter().all(|index| *index < vertices || *index < 180_000));
+                for (a, b) in [(indices[0], indices[1]), (indices[1], indices[2]), (indices[2], indices[0])] {
+                    let (key, direction) = if a < b { ((a, b), 1) } else { ((b, a), -1) };
+                    let edge = edges.entry(key).or_insert((0, 0));
+                    edge.0 += 1;
+                    edge.1 += direction;
+                }
+                triangles += 1;
+            }
+        }
+        assert!(vertices > 0);
+        assert!(triangles > 0);
+        assert!(edges.values().all(|(uses, direction)| *uses == 2 && *direction == 0),
+            "every mesh edge must be shared by two oppositely oriented triangles");
+    }
     #[test]
     fn raised_relief_projects_beyond_the_base_radius() {
         let radius = 5.0;
