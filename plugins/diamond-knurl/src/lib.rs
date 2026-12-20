@@ -109,8 +109,8 @@ fn build_obj(
             for i in 0..n {
                 let theta = 2.0 * PI * i as f64 / n as f64;
                 let arc = 2.0 * PI * radius * i as f64 / n as f64;
-                let a = 2.0 * PI * (z * ca - arc * sa) / pitch;
-                let b = 2.0 * PI * (z * ca + arc * sa) / pitch;
+                let a = PI * (z * ca - arc * sa) / pitch;
+                let b = PI * (z * ca + arc * sa) / pitch;
                 let ridge = a.sin().powi(2).min(b.sin().powi(2));
                 let r = if layer == 0 { radius + depth * envelope * ridge } else { inner };
                 let radial = u_axis.mul(theta.cos()).add(v_axis.mul(theta.sin()));
@@ -160,11 +160,11 @@ fn build_obj(
 #[cfg(any(target_arch = "wasm32", test))]
 fn closed_helix_angle(circumference: f64, pitch: f64, angle_deg: f64) -> Result<f64, KnurlError> {
     let requested = angle_deg.to_radians();
-    let periods = (2.0 * circumference * requested.sin() / pitch).round();
+    let periods = (circumference * requested.sin() / pitch).round();
     if !periods.is_finite() || periods < 1.0 {
         return Err(KnurlError::new("angle_deg", "This pitch and angle cannot form a closed knurl pattern around the cylinder."));
     }
-    let sine = periods * pitch / (2.0 * circumference);
+    let sine = periods * pitch / circumference;
     if !sine.is_finite() || !(0.0 < sine && sine < 1.0) {
         return Err(KnurlError::new("angle_deg", "This pitch and angle cannot form a closed knurl pattern around the cylinder."));
     }
@@ -206,8 +206,8 @@ fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec)
     let closed_angle_deg = closed_helix_angle(circumference, pitch, angle_deg)?;
     let angle = closed_angle_deg.to_radians();
     let (ca, sa) = (angle.cos(), angle.sin());
-    let min_n_value = (circumference / pitch * 4.0 * sa).ceil().max(96.0);
-    let min_nz_value = (length / pitch * 4.0 * ca).ceil().max(8.0);
+    let min_n_value = (circumference / pitch * 2.0 * sa).ceil().max(96.0);
+    let min_nz_value = (length / pitch * 2.0 * ca).ceil().max(8.0);
     if !circumference.is_finite() || !min_n_value.is_finite() || !min_nz_value.is_finite()
         || min_nz_value > MAX_VERTICES as f64 {
         return Err(KnurlError::new("pitch_mm", "Requested dimensions exceed the safe mesh budget."));
@@ -220,8 +220,8 @@ fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec)
             "This cylinder and groove spacing exceed the 1 MiB host file limit at the minimum safe mesh resolution. Increase groove spacing or reduce the cylinder size.",
         ));
     }
-    let mut n = (circumference / pitch * 6.0 * sa).ceil().max(min_n as f64).min(512.0) as usize;
-    let mut nz = (length / pitch * 6.0 * ca).ceil().max(min_nz as f64).min(MAX_VERTICES as f64) as usize;
+    let mut n = (circumference / pitch * 3.0 * sa).ceil().max(min_n as f64).min(512.0) as usize;
+    let mut nz = (length / pitch * 3.0 * ca).ceil().max(min_nz as f64).min(MAX_VERTICES as f64) as usize;
     loop {
         let count = 2usize.saturating_mul(n).saturating_mul(nz + 1);
         if count > MAX_VERTICES {
@@ -390,7 +390,7 @@ mod tests {
     fn closes_the_helical_pattern_at_the_circumferential_seam() {
         let circumference = 2.0 * PI * 10.0;
         let angle = closed_helix_angle(circumference, 1.2, 45.0).unwrap().to_radians();
-        let periods = 2.0 * circumference * angle.sin() / 1.2;
+        let periods = circumference * angle.sin() / 1.2;
         assert!((periods - periods.round()).abs() < 1e-10);
     }
 
