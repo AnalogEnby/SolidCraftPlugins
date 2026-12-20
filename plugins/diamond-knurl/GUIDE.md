@@ -2,7 +2,7 @@
 
 1. Select one complete external cylindrical side face.
 2. Run **Diamond Knurl** from the Model menu or ribbon.
-3. Set groove spacing, relief height, crossing angle, edge margin and overlap.
+3. Set groove spacing, relief height, helix angle, edge margin and overlap.
 4. Run **Create**.
 
 The generated knurl is a separate mesh sleeve: the diamond ridges stand proud of the original cylinder surface, the valleys meet the base radius, and the inner wall overlaps the cylinder. It is not fused to the source body. Use a Boolean or mesh union where a single printable body is required.
