@@ -254,6 +254,13 @@ fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec)
     }
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
+fn is_complete_cylinder_boundary(loops: u64, seam_edges: u64, circle_edges: u64, line_edges: u64) -> bool {
+    circle_edges >= 2
+        && ((loops == 2 && seam_edges == 0 && line_edges == 0)
+            || (loops == 1 && seam_edges == 1 && line_edges == 1))
+}
+
 #[cfg(target_arch = "wasm32")]
 impl Guest for Plugin {
     fn execute(entry:String, params:String)->Result<String,PluginError>{
@@ -276,7 +283,9 @@ impl Guest for Plugin {
         let line_edges: u64=edge_curves.iter()
             .filter(|edge|edge.get("curve").and_then(Value::as_str)==Some("line"))
             .filter_map(|edge|edge.get("count").and_then(Value::as_u64)).sum();
-        if circle_edges<2 || line_edges>0 {
+        let loops=kernel_info.get("loops").and_then(Value::as_u64).unwrap_or(0);
+        let seam_edges=kernel_info.get("seam_edges").and_then(Value::as_u64).unwrap_or(0);
+        if !is_complete_cylinder_boundary(loops, seam_edges, circle_edges, line_edges) {
             return Err(invalid("faces","Select a complete 360-degree cylindrical side face with two circular end boundaries, not a partial cylindrical patch."));
         }
         let cyl=face.get("cylinder").ok_or_else(||invalid("faces","Cylinder data is missing."))?;
@@ -326,6 +335,19 @@ export!(Plugin);
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn recognizes_both_full_cylinder_boundary_representations() {
+        assert!(is_complete_cylinder_boundary(2, 0, 2, 0));
+        assert!(is_complete_cylinder_boundary(1, 1, 2, 1));
+    }
+
+    #[test]
+    fn rejects_partial_cylindrical_patches() {
+        assert!(!is_complete_cylinder_boundary(1, 0, 2, 2));
+        assert!(!is_complete_cylinder_boundary(1, 0, 2, 0));
+        assert!(!is_complete_cylinder_boundary(2, 0, 2, 1));
+    }
+
     #[test] fn rejects_bad_margin(){assert!(generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 5.0, 4.0, KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 2.1, overlap: 0.2 }).is_err());}
     #[test]
     fn creates_a_closed_oriented_manifold() {
