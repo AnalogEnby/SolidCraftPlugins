@@ -9,6 +9,7 @@ use craft::plugin::{commands, files};
 use craft::plugin::types::{FieldFailure, PluginError};
 #[cfg(target_arch = "wasm32")]
 use exports::craft::plugin::entry::Guest;
+#[cfg(target_arch = "wasm32")]
 use serde_json::Value;
 #[cfg(target_arch = "wasm32")]
 use serde_json::json;
@@ -50,6 +51,7 @@ impl From<KnurlError> for PluginError {
         invalid(&error.field, error.reason)
     }
 }
+#[cfg(target_arch = "wasm32")]
 fn vec3(v: &Value) -> Result<V3, PluginError> {
     let a=v.as_array().filter(|a|a.len()==3).ok_or_else(||invalid("faces","Expected a 3D vector."))?;
     let x=a[0].as_f64().ok_or_else(||invalid("faces","Invalid vector."))?;
@@ -64,12 +66,12 @@ fn generate_obj(origin:V3, axis:V3, radius:f64, length:f64, pitch:f64, depth:f64
     for (field,v) in [("radius",radius),("length",length),("pitch_mm",pitch),("depth_mm",depth),("overlap_mm",overlap)] {
         if !v.is_finite() || v<=0.0 { return Err(KnurlError::new(field,"Must be finite and positive.")); }
     }
-    if !angle_deg.is_finite() || !(0.0<angle_deg && angle_deg<90.0) { return Err(invalid("angle_deg","Must be between 0 and 90 degrees.")); }
-    if !margin.is_finite() || margin<0.0 || margin>=length*0.5 { return Err(invalid("edge_margin_mm","Must be finite and less than half the face length.")); }
-    if depth>=radius*0.5 || overlap>=radius { return Err(invalid("depth_mm","Depth or overlap is too large for this radius.")); }
-    if ![origin.0,origin.1,origin.2].iter().all(|v|v.is_finite()) { return Err(invalid("faces","Cylinder origin must be finite.")); }
+    if !angle_deg.is_finite() || !(0.0<angle_deg && angle_deg<90.0) { return Err(KnurlError::new("angle_deg","Must be between 0 and 90 degrees.")); }
+    if !margin.is_finite() || margin<0.0 || margin>=length*0.5 { return Err(KnurlError::new("edge_margin_mm","Must be finite and less than half the face length.")); }
+    if depth>=radius*0.5 || overlap>=radius { return Err(KnurlError::new("depth_mm","Depth or overlap is too large for this radius.")); }
+    if ![origin.0,origin.1,origin.2].iter().all(|v|v.is_finite()) { return Err(KnurlError::new("faces","Cylinder origin must be finite.")); }
     let axis_len=axis.norm();
-    if !axis_len.is_finite() || axis_len<1e-12 { return Err(invalid("faces","Cylinder axis must be non-zero and finite.")); }
+    if !axis_len.is_finite() || axis_len<1e-12 { return Err(KnurlError::new("faces","Cylinder axis must be non-zero and finite.")); }
     let axis=axis.unit();
     let reference=if axis.2.abs()>0.9 {V3(1.0,0.0,0.0)} else {V3(0.0,0.0,1.0)};
     let u_axis=axis.cross(reference).unit();
@@ -78,10 +80,10 @@ fn generate_obj(origin:V3, axis:V3, radius:f64, length:f64, pitch:f64, depth:f64
     const MAX_VERTICES:usize=180_000;
     let n=((circumference/pitch*6.0).ceil() as usize).clamp(96,512);
     let steps=((length/pitch*8.0).ceil()).max(8.0);
-    if !steps.is_finite() || steps>MAX_VERTICES as f64 { return Err(invalid("pitch_mm","Requested dimensions exceed the safe mesh budget.")); }
+    if !steps.is_finite() || steps>MAX_VERTICES as f64 { return Err(KnurlError::new("pitch_mm","Requested dimensions exceed the safe mesh budget.")); }
     let nz=steps as usize;
     let count=2usize.saturating_mul(n).saturating_mul(nz+1);
-    if count>MAX_VERTICES { return Err(invalid("pitch_mm",format!("Mesh requires {count} vertices; limit is {MAX_VERTICES}. Increase spacing or reduce face size."))); }
+    if count>MAX_VERTICES { return Err(KnurlError::new("pitch_mm",format!("Mesh requires {count} vertices; limit is {MAX_VERTICES}. Increase spacing or reduce face size."))); }
     let inner=radius-overlap;
     let angle=angle_deg.to_radians();
     let (ca,sa)=(angle.cos(),angle.sin());
