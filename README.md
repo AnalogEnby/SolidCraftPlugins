@@ -192,10 +192,24 @@ under `examples/`.
 
 ## Diamond Knurl
 
-Create real crossed-helical diamond knurl relief on a selected full external cylindrical face. The current
-prototype inserts a closed annular OBJ mesh as a separate component; it does not fuse it with the
-source B-rep. Requires SolidCraft 0.67.0 or later. This is an experimental development plugin,
-not yet runtime-verified in the desktop GUI.
+<badge>Experimental 0.4.0</badge> Create crossed-helical diamond-knurl relief on one selected complete external cylindrical face. Requires SolidCraft 0.67.0 or later. The plugin generates a closed annular OBJ sleeve and inserts it as a separate mesh component; it does **not** fuse the mesh to the source B-rep and is not a native parametric feature. A Boolean/mesh union is needed if the result must be one printable solid. The desktop GUI workflow has not yet been verified.
+
+**Download:** [Diamond Knurl 0.4.0 experimental release](https://github.com/AnalogEnby/SolidCraftPlugins/releases/tag/diamond-knurl-v0.4.0) (`diamond-knurl-0.4.0.zip`).
+
+### Install
+
+1. Download `diamond-knurl-0.4.0.zip` from the [experimental release](https://github.com/AnalogEnby/SolidCraftPlugins/releases/tag/diamond-knurl-v0.4.0).
+2. In SolidCraft **0.67.0 or later**, open **File › Plugins…** and choose **Install plugin…**.
+3. Select the ZIP and confirm the plugin approval.
+4. The **Diamond Knurl — Generate** and **Diamond Knurl — Insert** commands appear in the Plugins menu/ribbon.
+
+### Use
+
+1. Select exactly one complete 360° external cylindrical side face (not an internal bore or partial cylindrical face).
+2. Run **Diamond Knurl — Generate** and set groove spacing, relief height, helix angle, edge margin and base overlap.
+3. After generation succeeds, run **Diamond Knurl — Insert** as a separate command. SolidCraft publishes the generated OBJ only after the Generate invocation completes successfully.
+
+The supported scope is one complete external analytic cylinder per run. Cones, bores, partial faces, multiple faces and placed assembly occurrences are not supported. The inserted sleeve is separate geometry, not fused to the original body. Inspect the result before manufacturing.
 
 ### Build and check
 
