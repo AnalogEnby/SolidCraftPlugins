@@ -264,7 +264,20 @@ fn is_complete_cylinder_boundary(loops: u64, seam_edges: u64, circle_edges: u64,
 #[cfg(target_arch = "wasm32")]
 impl Guest for Plugin {
     fn execute(entry:String, params:String)->Result<String,PluginError>{
-        if entry!="create" {return Err(invalid("entry",format!("Unknown entry: {entry}")));}
+        if entry == "insert" {
+            let inserted = commands::run("file.insert_mesh", &json!({
+                "path": "grant:mesh/diamond-knurl.obj",
+                "name": "Diamond Knurl",
+                "units": "mm",
+                "origin": false
+            }).to_string())?;
+            return Ok(json!({
+                "inserted": true,
+                "mesh": inserted,
+                "note": "Separate mesh component with overlap; not fused to the source B-rep."
+            }).to_string());
+        }
+        if entry != "generate" {return Err(invalid("entry",format!("Unknown entry: {entry}")));}
         let p:Value=serde_json::from_str(&params).map_err(|e|invalid("params",e))?;
         let selected=p.get("faces").and_then(Value::as_array).filter(|a|a.len()==1).ok_or_else(||invalid("faces","Select exactly one cylindrical face."))?;
         let item=&selected[0];
@@ -325,8 +338,18 @@ impl Guest for Plugin {
             pitch, depth, angle_deg: angle, margin, overlap,
         }).map_err(PluginError::from)?;
         files::write_file("mesh","diamond-knurl.obj",obj.as_bytes())?;
-        let inserted=commands::run("file.insert_mesh",&json!({"path":"grant:mesh/diamond-knurl.obj","name":"Diamond Knurl","units":"mm","origin":false}).to_string())?;
-        Ok(json!({"created":true,"body":body,"face_index":index,"radius_mm":radius,"length_mm":length,"pitch_mm":pitch,"depth_mm":depth,"angle_deg":angle,"mesh":inserted,"note":"Separate mesh component with overlap; not fused to the source B-rep."}).to_string())
+        Ok(json!({
+            "generated": true,
+            "body": body,
+            "face_index": index,
+            "radius_mm": radius,
+            "length_mm": length,
+            "pitch_mm": pitch,
+            "depth_mm": depth,
+            "angle_deg": angle,
+            "mesh_path": "mesh/diamond-knurl.obj",
+            "next_step": "Run the separate Diamond Knurl — Insert command to add the generated mesh to the design."
+        }).to_string())
     }
 }
 #[cfg(target_arch = "wasm32")]
