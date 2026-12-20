@@ -79,3 +79,16 @@ write_case("reject-internal-bore.json", {
         "model": {"body_count": 1}
     }
 })
+
+write_case("insert-mesh.json", {
+    "entry": "insert",
+    "description": "Import a valid pre-generated OBJ from the approved mesh folder.",
+    "design": design_name,
+    "grants": {
+        "folders": [{"name": "mesh", "read": True, "write": True, "from": "mesh"}]
+    },
+    "expect": {
+        "reply": {"result": {"inserted": True}},
+        "model": {"body_count": 2}
+    }
+})
