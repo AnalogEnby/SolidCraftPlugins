@@ -1,13 +1,18 @@
 //! Experimental SolidCraft diamond-knurl mesh plugin.
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+#[cfg(target_arch = "wasm32")]
 wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
+#[cfg(target_arch = "wasm32")]
 use craft::plugin::{commands, files};
+#[cfg(target_arch = "wasm32")]
 use craft::plugin::types::{FieldFailure, PluginError};
+#[cfg(target_arch = "wasm32")]
 use exports::craft::plugin::entry::Guest;
 use serde_json::{json, Value};
 use std::f64::consts::PI;
 
+#[cfg(target_arch = "wasm32")]
 struct Plugin;
 #[derive(Clone, Copy)]
 struct V3(f64, f64, f64);
@@ -98,6 +103,7 @@ fn generate_obj(origin:V3, axis:V3, radius:f64, length:f64, pitch:f64, depth:f64
     Ok(out)
 }
 
+#[cfg(target_arch = "wasm32")]
 impl Guest for Plugin {
     fn execute(entry:String, params:String)->Result<String,PluginError>{
         if entry!="create" {return Err(invalid("entry",format!("Unknown entry: {entry}")));}
@@ -128,6 +134,7 @@ impl Guest for Plugin {
         Ok(json!({"created":true,"body":body,"face_index":index,"radius_mm":radius,"length_mm":length,"pitch_mm":pitch,"depth_mm":depth,"angle_deg":angle,"mesh":inserted,"note":"Separate mesh component with overlap; not fused to the source B-rep."}).to_string())
     }
 }
+#[cfg(target_arch = "wasm32")]
 export!(Plugin);
 
 #[cfg(test)]
