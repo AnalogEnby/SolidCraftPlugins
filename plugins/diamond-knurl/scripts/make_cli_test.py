@@ -49,20 +49,21 @@ def write_case(name, case):
     (tests_dir / name).write_text(json.dumps(case, indent=2) + "\n", encoding="utf-8")
 
 write_case("external-cylinder.json", {
-    "entry": "create",
+    "entry": "generate",
     "description": "Create a diamond-knurl mesh sleeve on an external cylindrical face.",
     "design": design_name,
     "params": {"faces": [selection(outer, [10, 0, 10])]},
     "expect": {
         "reply": {
             "result": {
-                "created": True,
+                "generated": True,
                 "body": "Knurl target",
                 "radius_mm": 10,
-                "length_mm": 20
+                "length_mm": 20,
+                "mesh_path": "mesh/diamond-knurl.obj"
             }
         },
-        "model": {"body_count": 2},
+        "model": {"body_count": 1},
         "files": ["mesh/diamond-knurl.obj"]
     }
 })
