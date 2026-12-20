@@ -96,6 +96,7 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/solidcraft.deb" https://github.com/tangency-labs/solidcraft/releases/download/v0.67.0/solidcraft-linux-x86_64.deb
           dpkg-deb -x "$RUNNER_TEMP/solidcraft.deb" "$RUNNER_TEMP/solidcraft"
           "$RUNNER_TEMP/solidcraft/usr/bin/solidcraft-cli" plugin check dist/package
+          SOLIDCRAFT_CLI="$RUNNER_TEMP/solidcraft/usr/bin/solidcraft-cli" bash scripts/cli-test.sh
       - uses: actions/upload-artifact@v4
         with:
           name: diamond-knurl-build
