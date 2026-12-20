@@ -8,6 +8,13 @@ The plugin generates a closed annular OBJ sleeve with two crossing helical groov
 
 **Important:** the mesh is inserted as a separate component. Its diamond ridges rise above the original cylinder radius; the valleys meet the original radius, and the inner wall overlaps the source cylinder. It is not fused with the original B-rep and is not a native parametric cut feature. A Boolean/mesh union is required if the final print must be one solid. The first adapter supports one complete analytic 360-degree external cylindrical side face per invocation. It checks the kernel boundary curves for two circular end boundaries to reject partial cylindrical patches, classifies both sides of the picked face to refuse internal bores, and refuses placed assembly occurrences.
 
+## Install
+
+1. Download `diamond-knurl-0.4.0.zip` from the [Diamond Knurl 0.4.0 experimental release](https://github.com/AnalogEnby/SolidCraftPlugins/releases/tag/diamond-knurl-v0.4.0).
+2. In SolidCraft 0.67.0 or later, open **File › Plugins…** and choose **Install plugin…**.
+3. Select the ZIP and approve the plugin.
+4. The **Diamond Knurl — Generate** and **Diamond Knurl — Insert** commands are available in the Plugins menu/ribbon.
+
 ## Use
 
 SolidCraft publishes plugin file writes only after the current plugin invocation succeeds. For that reason the workflow deliberately has two commands:
