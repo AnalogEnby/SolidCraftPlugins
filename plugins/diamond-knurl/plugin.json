@@ -7,7 +7,7 @@
   "capabilities": ["commands@0.2"],
   "runtime": {
     "module": "plugin.wasm",
-    "commands": ["model.faces", "file.insert_mesh"],
+    "commands": ["model.faces", "inspect.classify_points", "file.insert_mesh"],
     "entries": [{
       "name": "create",
       "effect": "edit",
@@ -17,7 +17,7 @@
           "faces": {
             "type": "array",
             "title": "Cylindrical face",
-            "description": "Select one complete 360-degree cylindrical side face.",
+            "description": "Select one complete 360-degree external cylindrical side face.",
             "minItems": 1,
             "maxItems": 1,
             "items": {"type": "object"},
