@@ -69,7 +69,7 @@ write_case("external-cylinder.json", {
 })
 
 write_case("reject-internal-bore.json", {
-    "entry": "create",
+    "entry": "generate",
     "description": "Refuse an internal cylindrical face rather than inserting a hidden sleeve.",
     "design": design_name,
     "params": {"faces": [selection(inner, [6, 0, 10])]},
