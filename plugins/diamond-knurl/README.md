@@ -1,12 +1,12 @@
 # Diamond Knurl 0.4.0
 
-Experimental SolidCraft plugin for generating real crossed-helical diamond knurl relief on a selected complete cylindrical face.
+Experimental SolidCraft plugin for generating real crossed-helical diamond knurl relief on a selected complete external cylindrical face.
 
 ## Current geometry
 
 The plugin generates a closed annular OBJ sleeve with two crossing helical groove families. Parameters are groove spacing, relief height, crossing angle, edge margin and overlap into the source cylinder. Mesh complexity is capped at 180,000 vertices.
 
-**Important:** the mesh is inserted as a separate component. Its diamond ridges rise above the original cylinder radius; the valleys meet the original radius, and the inner wall overlaps the source cylinder. It is not fused with the original B-rep and is not a native parametric cut feature. A Boolean/mesh union is required if the final print must be one solid. The first adapter supports one complete analytic 360-degree cylindrical side face per invocation.
+**Important:** the mesh is inserted as a separate component. Its diamond ridges rise above the original cylinder radius; the valleys meet the original radius, and the inner wall overlaps the source cylinder. It is not fused with the original B-rep and is not a native parametric cut feature. A Boolean/mesh union is required if the final print must be one solid. The first adapter supports one complete analytic 360-degree external cylindrical side face per invocation. It classifies both sides of the picked face and refuses internal bores or placed assembly occurrences.
 
 ## Build
 
