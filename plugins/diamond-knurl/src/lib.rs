@@ -269,8 +269,15 @@ impl Guest for Plugin {
         if face.get("surface_type").and_then(Value::as_str)!=Some("cylinder") {return Err(invalid("faces","Selected face is not an analytic cylinder."));}
         let kernel_reply=commands::run("inspect.face_kernel_info",&json!({"body":body,"face":index}).to_string())?;
         let kernel_info:Value=serde_json::from_str(&kernel_reply).map_err(|e|invalid("faces",e))?;
-        if kernel_info.get("seam_edges").and_then(Value::as_u64).unwrap_or(0)==0 {
-            return Err(invalid("faces","Select a complete 360-degree cylindrical side face, not a partial cylindrical patch."));
+        let edge_curves=kernel_info.get("edge_curves").and_then(Value::as_array).ok_or_else(||invalid("faces","Cylinder boundary topology is missing."))?;
+        let circle_edges: u64=edge_curves.iter()
+            .filter(|edge|edge.get("curve").and_then(Value::as_str)==Some("circle"))
+            .filter_map(|edge|edge.get("count").and_then(Value::as_u64)).sum();
+        let line_edges: u64=edge_curves.iter()
+            .filter(|edge|edge.get("curve").and_then(Value::as_str)==Some("line"))
+            .filter_map(|edge|edge.get("count").and_then(Value::as_u64)).sum();
+        if circle_edges<2 || line_edges>0 {
+            return Err(invalid("faces","Select a complete 360-degree cylindrical side face with two circular end boundaries, not a partial cylindrical patch."));
         }
         let cyl=face.get("cylinder").ok_or_else(||invalid("faces","Cylinder data is missing."))?;
         let origin=vec3(&cyl["origin"])?; let axis=vec3(&cyl["axis"])?;
