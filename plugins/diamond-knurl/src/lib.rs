@@ -13,12 +13,15 @@ use exports::craft::plugin::entry::Guest;
 use serde_json::Value;
 #[cfg(target_arch = "wasm32")]
 use serde_json::json;
+#[cfg(any(target_arch = "wasm32", test))]
 use std::f64::consts::PI;
 
 #[cfg(target_arch = "wasm32")]
 struct Plugin;
+#[cfg(any(target_arch = "wasm32", test))]
 #[derive(Clone, Copy)]
 struct V3(f64, f64, f64);
+#[cfg(any(target_arch = "wasm32", test))]
 impl V3 {
     fn add(self, b: Self) -> Self { Self(self.0+b.0,self.1+b.1,self.2+b.2) }
     fn sub(self, b: Self) -> Self { Self(self.0-b.0,self.1-b.1,self.2-b.2) }
@@ -33,12 +36,14 @@ fn invalid(field: &str, reason: impl ToString) -> PluginError {
     PluginError::InvalidInput(FieldFailure { field: field.into(), reason: reason.to_string() })
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct KnurlError {
     field: String,
     reason: String,
 }
 
+#[cfg(any(target_arch = "wasm32", test))]
 impl KnurlError {
     fn new(field: &str, reason: impl ToString) -> Self {
         Self { field: field.into(), reason: reason.to_string() }
@@ -59,10 +64,22 @@ fn vec3(v: &Value) -> Result<V3, PluginError> {
     let z=a[2].as_f64().ok_or_else(||invalid("faces","Invalid vector."))?;
     Ok(V3(x,y,z))
 }
+#[cfg(any(target_arch = "wasm32", test))]
 fn smoothstep(t:f64)->f64 { let x=t.clamp(0.0,1.0); x*x*(3.0-2.0*x) }
 
-fn generate_obj(origin:V3, axis:V3, radius:f64, length:f64, pitch:f64, depth:f64,
- angle_deg:f64, margin:f64, overlap:f64)->Result<String,KnurlError>{
+#[cfg(any(target_arch = "wasm32", test))]
+#[derive(Clone, Copy)]
+struct KnurlSpec {
+    pitch: f64,
+    depth: f64,
+    angle_deg: f64,
+    margin: f64,
+    overlap: f64,
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn generate_obj(origin: V3, axis: V3, radius: f64, length: f64, spec: KnurlSpec) -> Result<String, KnurlError> {
+    let KnurlSpec { pitch, depth, angle_deg, margin, overlap } = spec;
     for (field,v) in [("radius",radius),("length",length),("pitch_mm",pitch),("depth_mm",depth),("overlap_mm",overlap)] {
         if !v.is_finite() || v<=0.0 { return Err(KnurlError::new(field,"Must be finite and positive.")); }
     }
@@ -152,7 +169,9 @@ impl Guest for Plugin {
         let get=|key:&str,default:f64|p.get(key).and_then(Value::as_f64).unwrap_or(default);
         let pitch=get("pitch_mm",1.2); let depth=get("depth_mm",0.25); let angle=get("angle_deg",45.0);
         let margin=get("edge_margin_mm",0.5); let overlap=get("overlap_mm",0.2);
-        let obj=generate_obj(axis_origin,axis,radius,length,pitch,depth,angle,margin,overlap).map_err(PluginError::from)?;
+        let obj = generate_obj(axis_origin, axis, radius, length, KnurlSpec {
+            pitch, depth, angle_deg: angle, margin, overlap,
+        }).map_err(PluginError::from)?;
         files::write_file("mesh","diamond-knurl.obj",obj.as_bytes())?;
         let inserted=commands::run("file.insert_mesh",&json!({"path":"grant:mesh/diamond-knurl.obj","name":"Diamond Knurl","units":"mm","origin":false}).to_string())?;
         Ok(json!({"created":true,"body":body,"face_index":index,"radius_mm":radius,"length_mm":length,"pitch_mm":pitch,"depth_mm":depth,"angle_deg":angle,"mesh":inserted,"note":"Separate mesh component with overlap; not fused to the source B-rep."}).to_string())
@@ -164,7 +183,7 @@ export!(Plugin);
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn rejects_bad_margin(){assert!(generate_obj(V3(0.0,0.0,0.0),V3(0.0,0.0,1.0),5.0,4.0,1.2,0.25,45.0,2.1,0.2).is_err());}
-    #[test] fn creates_closed_mesh_text(){let s=generate_obj(V3(0.0,0.0,0.0),V3(0.0,0.0,1.0),5.0,4.0,1.2,0.25,45.0,0.2,0.2).unwrap();assert!(s.contains("\nv "));assert!(s.contains("\nf "));assert!(s.contains("\ns 1\n"));assert!(s.contains("\ns 2\n"));assert!(s.contains("\ns off\n"));}
-    #[test] fn enforces_vertex_budget(){assert!(generate_obj(V3(0.0,0.0,0.0),V3(0.0,0.0,1.0),50.0,100.0,0.4,0.25,45.0,0.2,0.2).is_err());}
+    #[test] fn rejects_bad_margin(){assert!(generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 5.0, 4.0, KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 2.1, overlap: 0.2 }).is_err());}
+    #[test] fn creates_closed_mesh_text(){let s=generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 5.0, 4.0, KnurlSpec { pitch: 1.2, depth: 0.25, angle_deg: 45.0, margin: 0.2, overlap: 0.2 }).unwrap();assert!(s.contains("\nv "));assert!(s.contains("\nf "));assert!(s.contains("\ns 1\n"));assert!(s.contains("\ns 2\n"));assert!(s.contains("\ns off\n"));}
+    #[test] fn enforces_vertex_budget(){assert!(generate_obj(V3(0.0,0.0,0.0), V3(0.0,0.0,1.0), 50.0, 100.0, KnurlSpec { pitch: 0.4, depth: 0.25, angle_deg: 45.0, margin: 0.2, overlap: 0.2 }).is_err());}
 }
